@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+
+{% block title %}Company Management - Multi-Company Accounting{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="fas fa-building me-2"></i>Company Management
+        </h2>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCompanyModal">
+            <i class="fas fa-plus me-1"></i>Create New Company
+        </button>
+    </div>
+
+    <!-- Company Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-building fa-2x text-primary mb-2"></i>
+                    <h4>{{ companies|length }}</h4>
+                    <h6 class="text-muted">Total Companies</h6>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                    <h4>{{ companies|selectattr('is_active', 'equalto', True)|list|length }}</h4>
+                    <h6 class="text-muted">Active Companies</h6>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-pause-circle fa-2x text-warning mb-2"></i>
+                    <h4>{{ companies|selectattr('is_active', 'equalto', False)|list|length }}</h4>
+                    <h6 class="text-muted">Inactive Companies</h6>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="fas fa-calendar-plus fa-2x text-info mb-2"></i>
+                    <h4>{{ companies|selectattr('created_at', 'ge', (now().replace(day=1) if now else None))|list|length if now else 0 }}</h4>
+                    <h6 class="text-muted">Created This Month</h6>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Companies List -->
+    <div class="card">
+        <div class="card-header">
+            <h6 class="mb-0">
+                <i class="fas fa-list me-1"></i>All Companies
+            </h6>
+        </div>
+        <div class="card-body">
+            {% if companies %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Company ID</th>
+                                <th>Company Name</th>
+                                <th>Contact Information</th>
+                                <th>Tax ID</th>
+                                <th>Created</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for company in companies %}
+                            <tr class="{% if not company.is_active %}table-secondary{% endif %}">
+                                <td>
+                                    <code class="fs-6">{{ company.company_id }}</code>
+                                </td>
+                                <td>
+                                    <strong>{{ company.name }}</strong>
+                                    {% if company.address %}
+                                    <br><small class="text-muted">
+                                        <i class="fas fa-map-marker-alt me-1"></i>
+                                        {{ company.address[:30] }}{% if company.address|length > 30 %}...{% endif %}
+                                    </small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if company.phone %}
+                                    <div class="small">
+                                        <i class="fas fa-phone me-1"></i>{{ company.phone }}
+                                    </div>
+                                    {% endif %}
+                                    {% if company.email %}
+                                    <div class="small">
+                                        <i class="fas fa-envelope me-1"></i>{{ company.email }}
+                                    </div>
+                                    {% endif %}
+                                    {% if not company.phone and not company.email %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if company.tax_id %}
+                                    <code>{{ company.tax_id }}</code>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ company.created_at.strftime('%Y-%m-%d') }}</small>
+                                </td>
+                                <td>
+                                    {% if company.is_active %}
+                                        <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        {% if session.company_id != company.id %}
+                                        <a href="{{ url_for('select_company', company_id=company.id) }}" 
+                                           class="btn btn-outline-primary" title="Select Company">
+                                            <i class="fas fa-sign-in-alt"></i>
+                                        </a>
+                                        {% else %}
+                                        <span class="btn btn-primary btn-sm">
+                                            <i class="fas fa-check"></i> Current
+                                        </span>
+                                        {% endif %}
+                                        <button class="btn btn-outline-secondary" 
+                                                onclick="editCompany({{ company.id }})" title="Edit">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn btn-outline-info" 
+                                                onclick="viewCompanyDetails({{ company.id }})" title="View Details">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        {% if company.is_active %}
+                                        <a href="{{ url_for('delete_company', company_id=company.id) }}" 
+                                           class="btn btn-outline-danger" 
+                                           onclick="return confirm('Are you sure you want to deactivate this company? This will hide it from the company selection screen.')"
+                                           title="Deactivate">
+                                            <i class="fas fa-ban"></i>
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-building fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No Companies Found</h5>
+                    <p class="text-muted">Create your first company to get started with the accounting system</p>
+                    <button class="btn btn-primary btn-lg" data-bs-toggle="modal" data-bs-target="#createCompanyModal">
+                        <i class="fas fa-plus me-1"></i>Create First Company
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Company Creation Guide -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle me-1"></i>Company Management Guide
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <h6 class="text-primary">
+                                <i class="fas fa-plus-circle me-1"></i>Creating Companies
+                            </h6>
+                            <ul class="small">
+                                <li>Each company gets a unique 8-digit alphanumeric ID</li>
+                                <li>Company name and basic details are required</li>
+                                <li>Default chart of accounts is created automatically</li>
+                                <li>Companies can be created and managed independently</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="text-success">
+                                <i class="fas fa-exchange-alt me-1"></i>Inter-Company Operations
+                            </h6>
+                            <ul class="small">
+                                <li>Transfer money between companies using company IDs</li>
+                                <li>Each company maintains separate accounting records</li>
+                                <li>Transfers create proper journal entries in both companies</li>
+                                <li>Approval workflows for large transfers</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-4">
+                            <h6 class="text-info">
+                                <i class="fas fa-shield-alt me-1"></i>Data Security
+                            </h6>
+                            <ul class="small">
+                                <li>Complete data isolation between companies</li>
+                                <li>Users can only access selected company data</li>
+                                <li>Audit trails for all financial transactions</li>
+                                <li>Secure company switching mechanism</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Company Modal -->
+<div class="modal fade" id="createCompanyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('create_company') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-plus me-1"></i>Create New Company
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <strong>Note:</strong> A unique 8-digit alphanumeric ID will be automatically generated for this company.
+                        A default chart of accounts will also be created.
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="name" class="form-label">Company Name *</label>
+                                <input type="text" class="form-control" id="name" name="name" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="address" class="form-label">Address</label>
+                                <textarea class="form-control" id="address" name="address" rows="3" 
+                                          placeholder="Complete business address"></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Phone Number</label>
+                                <input type="tel" class="form-control" id="phone" name="phone" 
+                                       placeholder="(555) 123-4567">
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       placeholder="company@example.com">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="tax_id" class="form-label">Tax ID / EIN</label>
+                                <input type="text" class="form-control" id="tax_id" name="tax_id" 
+                                       placeholder="XX-XXXXXXX">
+                            </div>
+
+                            <div class="card bg-light mt-3">
+                                <div class="card-body">
+                                    <h6 class="card-title">
+                                        <i class="fas fa-magic me-1"></i>What will be created:
+                                    </h6>
+                                    <ul class="card-text small mb-0">
+                                        <li>Unique 8-digit company ID</li>
+                                        <li>Complete chart of accounts (Assets, Liabilities, Equity, Revenue, Expenses)</li>
+                                        <li>Company profile with provided details</li>
+                                        <li>Ready-to-use accounting structure</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Create Company
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Company Details Modal -->
+<div class="modal fade" id="companyDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-building me-1"></i>Company Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="companyDetailsContent">
+                <!-- Content will be loaded dynamically -->
+                <div class="text-center py-4">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function editCompany(companyId) {
+    // In a real implementation, this would populate a form with company details
+    alert('Edit company functionality would be implemented here. Company ID: ' + companyId);
+}
+
+function viewCompanyDetails(companyId) {
+    // Show company details modal
+    const modal = new bootstrap.Modal(document.getElementById('companyDetailsModal'));
+    
+    // In a real implementation, this would fetch company details via AJAX
+    const companies = {{ companies|tojson }};
+    const company = companies.find(c => c.id === companyId);
+    
+    if (company) {
+        document.getElementById('companyDetailsContent').innerHTML = `
+            <div class="row">
+                <div class="col-md-6">
+                    <h6>Basic Information</h6>
+                    <table class="table table-sm">
+                        <tr><td><strong>Company ID:</strong></td><td><code>${company.company_id}</code></td></tr>
+                        <tr><td><strong>Name:</strong></td><td>${company.name}</td></tr>
+                        <tr><td><strong>Status:</strong></td><td>
+                            <span class="badge bg-${company.is_active ? 'success' : 'secondary'}">
+                                ${company.is_active ? 'Active' : 'Inactive'}
+                            </span>
+                        </td></tr>
+                        <tr><td><strong>Created:</strong></td><td>${new Date(company.created_at).toLocaleDateString()}</td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <h6>Contact Information</h6>
+                    <table class="table table-sm">
+                        <tr><td><strong>Address:</strong></td><td>${company.address || 'Not provided'}</td></tr>
+                        <tr><td><strong>Phone:</strong></td><td>${company.phone || 'Not provided'}</td></tr>
+                        <tr><td><strong>Email:</strong></td><td>${company.email || 'Not provided'}</td></tr>
+                        <tr><td><strong>Tax ID:</strong></td><td>${company.tax_id || 'Not provided'}</td></tr>
+                    </table>
+                </div>
+            </div>
+            <div class="row mt-3">
+                <div class="col-12">
+                    <h6>Quick Actions</h6>
+                    <div class="d-grid gap-2 d-md-flex">
+                        <a href="/select_company/${company.id}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-sign-in-alt me-1"></i>Select Company
+                        </a>
+                        <a href="/dashboard" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-tachometer-alt me-1"></i>View Dashboard
+                        </a>
+                        <button class="btn btn-outline-info btn-sm" onclick="editCompany(${company.id})">
+                            <i class="fas fa-edit me-1"></i>Edit Details
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    modal.show();
+}
+
+// Form validation
+document.addEventListener('DOMContentLoaded', function() {
+    const createForm = document.querySelector('#createCompanyModal form');
+    
+    if (createForm) {
+        createForm.addEventListener('submit', function(e) {
+            const companyName = document.getElementById('name').value.trim();
+            
+            if (companyName.length < 2) {
+                e.preventDefault();
+                alert('Company name must be at least 2 characters long.');
+                return false;
+            }
+            
+            // Additional validation can be added here
+        });
+    }
+});
+
+// Auto-capitalize company name
+document.getElementById('name').addEventListener('input', function() {
+    // Optional: Auto-capitalize first letter of each word
+    const words = this.value.split(' ');
+    const capitalizedWords = words.map(word => 
+        word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    );
+    this.value = capitalizedWords.join(' ');
+});
+</script>
+{% endblock %}

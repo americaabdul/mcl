@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - {{ company.name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+        </h2>
+        <div class="text-end">
+            <small class="text-muted">Company ID: {{ company.company_id }}</small>
+        </div>
+    </div>
+
+    <!-- Key Performance Indicators -->
+    <div class="row mb-4">
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title mb-0">Total Accounts</h6>
+                            <h3 class="mb-0">{{ stats.total_accounts }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-list fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title mb-0">Total Revenue</h6>
+                            <h3 class="mb-0">${{ "%.2f"|format(stats.total_revenue) }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-dollar-sign fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title mb-0">Pending Invoices</h6>
+                            <h3 class="mb-0">{{ stats.pending_invoices }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-file-invoice fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title mb-0">Total Expenses</h6>
+                            <h3 class="mb-0">${{ "%.2f"|format(stats.total_expense_amount) }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-receipt fa-2x opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transfer Status -->
+    {% if stats.pending_transfers_out > 0 or stats.pending_transfers_in > 0 %}
+    <div class="alert alert-info mb-4">
+        <h6 class="alert-heading">
+            <i class="fas fa-exchange-alt me-1"></i>Pending Inter-Company Transfers
+        </h6>
+        {% if stats.pending_transfers_out > 0 %}
+        <p class="mb-1">{{ stats.pending_transfers_out }} outgoing transfer(s) pending</p>
+        {% endif %}
+        {% if stats.pending_transfers_in > 0 %}
+        <p class="mb-1">{{ stats.pending_transfers_in }} incoming transfer(s) awaiting approval</p>
+        {% endif %}
+        <a href="{{ url_for('transfers') }}" class="btn btn-sm btn-outline-info mt-2">
+            View Transfers
+        </a>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <!-- Recent Transactions -->
+        <div class="col-lg-8 mb-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">
+                        <i class="fas fa-history me-1"></i>Recent Transactions
+                    </h6>
+                    <a href="{{ url_for('reports') }}" class="btn btn-sm btn-outline-primary">
+                        View All
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if recent_transactions %}
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Description</th>
+                                        <th>Reference</th>
+                                        <th class="text-end">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for transaction in recent_transactions %}
+                                    <tr>
+                                        <td>{{ transaction.transaction_date.strftime('%Y-%m-%d') }}</td>
+                                        <td>{{ transaction.description[:30] }}{% if transaction.description|length > 30 %}...{% endif %}</td>
+                                        <td>{{ transaction.reference_number or '-' }}</td>
+                                        <td class="text-end">${{ "%.2f"|format(transaction.total_amount) }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-clipboard-list fa-2x text-muted mb-2"></i>
+                            <p class="text-muted mb-0">No transactions found</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="col-lg-4 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-bolt me-1"></i>Quick Actions
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('create_invoice') }}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-plus me-1"></i>Create Invoice
+                        </a>
+                        <a href="{{ url_for('expenses') }}" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-plus me-1"></i>Add Expense
+                        </a>
+                        <a href="{{ url_for('transfers') }}" class="btn btn-info btn-sm">
+                            <i class="fas fa-exchange-alt me-1"></i>Inter-Company Transfer
+                        </a>
+                        <a href="{{ url_for('chart_of_accounts') }}" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-list me-1"></i>Manage Accounts
+                        </a>
+                        <a href="{{ url_for('reports') }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-chart-bar me-1"></i>Financial Reports
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Financial Overview Chart -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-chart-pie me-1"></i>Financial Overview
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <canvas id="revenueExpenseChart" width="400" height="200"></canvas>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="text-center">
+                                <h5>Net Income</h5>
+                                <h2 class="{% if stats.total_revenue - stats.total_expense_amount >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    ${{ "%.2f"|format(stats.total_revenue - stats.total_expense_amount) }}
+                                </h2>
+                                <div class="row text-center mt-3">
+                                    <div class="col">
+                                        <small class="text-muted">Revenue</small>
+                                        <div class="fw-bold text-success">${{ "%.2f"|format(stats.total_revenue) }}</div>
+                                    </div>
+                                    <div class="col">
+                                        <small class="text-muted">Expenses</small>
+                                        <div class="fw-bold text-danger">${{ "%.2f"|format(stats.total_expense_amount) }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Revenue vs Expense Chart
+const ctx = document.getElementById('revenueExpenseChart').getContext('2d');
+new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Revenue', 'Expenses'],
+        datasets: [{
+            data: [{{ stats.total_revenue }}, {{ stats.total_expense_amount }}],
+            backgroundColor: [
+                'rgba(25, 135, 84, 0.8)',
+                'rgba(220, 53, 69, 0.8)'
+            ],
+            borderColor: [
+                'rgba(25, 135, 84, 1)',
+                'rgba(220, 53, 69, 1)'
+            ],
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom',
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Select Company - Multi-Company Accounting{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="text-center mb-5">
+                <h1 class="display-4 mb-3">
+                    <i class="fas fa-calculator text-primary"></i>
+                    Multi-Company Accounting
+                </h1>
+                <p class="lead text-muted">Select a company to manage or create a new one</p>
+            </div>
+
+            <div class="card shadow">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">
+                        <i class="fas fa-building me-2"></i>Available Companies
+                    </h5>
+                    
+                    {% if companies %}
+                        <div class="row">
+                            {% for company in companies %}
+                            <div class="col-md-6 mb-3">
+                                <div class="card h-100 hover-shadow">
+                                    <div class="card-body">
+                                        <h6 class="card-title">{{ company.name }}</h6>
+                                        <p class="card-text text-muted small mb-2">
+                                            ID: {{ company.company_id }}
+                                        </p>
+                                        {% if company.address %}
+                                        <p class="card-text small text-muted">
+                                            <i class="fas fa-map-marker-alt me-1"></i>
+                                            {{ company.address[:50] }}{% if company.address|length > 50 %}...{% endif %}
+                                        </p>
+                                        {% endif %}
+                                        <div class="d-grid">
+                                            <a href="{{ url_for('select_company', company_id=company.id) }}" 
+                                               class="btn btn-primary">
+                                                <i class="fas fa-sign-in-alt me-1"></i>Select Company
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div class="card-footer text-muted small">
+                                        Created: {{ company.created_at.strftime('%Y-%m-%d') }}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-building fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Companies Found</h5>
+                            <p class="text-muted">Create your first company to get started</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="text-center mt-4">
+                <a href="{{ url_for('company_management') }}" class="btn btn-outline-primary btn-lg">
+                    <i class="fas fa-plus me-1"></i>Create New Company
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.hover-shadow {
+    transition: box-shadow 0.3s ease-in-out;
+}
+
+.hover-shadow:hover {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+    transform: translateY(-2px);
+    transition: all 0.3s ease;
+}
+</style>
+{% endblock %}

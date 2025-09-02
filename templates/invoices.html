@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Invoices - {{ session.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="fas fa-file-invoice me-2"></i>Invoices
+        </h2>
+        {% if not create_mode %}
+        <button class="btn btn-primary" onclick="showCreateInvoice()">
+            <i class="fas fa-plus me-1"></i>Create Invoice
+        </button>
+        {% endif %}
+    </div>
+
+    {% if create_mode %}
+    <!-- Create Invoice Form -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">
+                <i class="fas fa-plus me-1"></i>Create New Invoice
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('create_invoice') }}">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="invoice_number" class="form-label">Invoice Number *</label>
+                            <input type="text" class="form-control" id="invoice_number" name="invoice_number" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="customer_name" class="form-label">Customer Name *</label>
+                            <input type="text" class="form-control" id="customer_name" name="customer_name" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="customer_email" class="form-label">Customer Email</label>
+                            <input type="email" class="form-control" id="customer_email" name="customer_email">
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="invoice_date" class="form-label">Invoice Date *</label>
+                            <input type="date" class="form-control" id="invoice_date" name="invoice_date" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="due_date" class="form-label">Due Date *</label>
+                            <input type="date" class="form-control" id="due_date" name="due_date" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="notes" class="form-label">Notes</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="3"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Invoice Items -->
+                <h6 class="mt-4 mb-3">Invoice Items</h6>
+                <div id="invoice-items">
+                    <div class="invoice-item mb-3">
+                        <div class="row">
+                            <div class="col-md-5">
+                                <input type="text" class="form-control" name="item_description[]" placeholder="Item description" required>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" class="form-control item-quantity" name="item_quantity[]" placeholder="Qty" step="0.01" required>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" class="form-control item-price" name="item_price[]" placeholder="Price" step="0.01" required>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="text" class="form-control item-total" readonly placeholder="Total">
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeItem(this)">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-3" onclick="addItem()">
+                    <i class="fas fa-plus me-1"></i>Add Item
+                </button>
+
+                <!-- Totals -->
+                <div class="row">
+                    <div class="col-md-8"></div>
+                    <div class="col-md-4">
+                        <div class="mb-2">
+                            <label>Subtotal:</label>
+                            <input type="number" class="form-control" id="subtotal" name="subtotal" step="0.01" readonly>
+                        </div>
+                        <div class="mb-2">
+                            <label>Tax Amount:</label>
+                            <input type="number" class="form-control" id="tax_amount" name="tax_amount" step="0.01" value="0">
+                        </div>
+                        <div class="mb-3">
+                            <label><strong>Total Amount:</strong></label>
+                            <input type="number" class="form-control" id="total_amount" name="total_amount" step="0.01" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-end">
+                    <a href="{{ url_for('invoices') }}" class="btn btn-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Create Invoice
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Invoices List -->
+    {% if not create_mode %}
+    <div class="card">
+        <div class="card-body">
+            {% if invoices %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Due Date</th>
+                                <th class="text-end">Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for invoice in invoices %}
+                            <tr>
+                                <td>
+                                    <strong>{{ invoice.invoice_number }}</strong>
+                                </td>
+                                <td>
+                                    {{ invoice.customer_name }}
+                                    {% if invoice.customer_email %}
+                                    <br><small class="text-muted">{{ invoice.customer_email }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>{{ invoice.invoice_date.strftime('%Y-%m-%d') }}</td>
+                                <td>{{ invoice.due_date.strftime('%Y-%m-%d') }}</td>
+                                <td class="text-end">
+                                    <strong>${{ "%.2f"|format(invoice.total_amount) }}</strong>
+                                    {% if invoice.tax_amount > 0 %}
+                                    <br><small class="text-muted">Tax: ${{ "%.2f"|format(invoice.tax_amount) }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge 
+                                        {% if invoice.status == 'Draft' %}bg-secondary
+                                        {% elif invoice.status == 'Sent' %}bg-primary
+                                        {% elif invoice.status == 'Paid' %}bg-success
+                                        {% elif invoice.status == 'Overdue' %}bg-danger
+                                        {% endif %}">
+                                        {{ invoice.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" title="View">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-outline-secondary" title="Edit">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn btn-outline-success" title="Mark as Paid">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Invoice Summary -->
+                <div class="row mt-4">
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6>Total Invoices</h6>
+                                <h4>{{ invoices|length }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6>Total Amount</h6>
+                                <h4>${{ "%.2f"|format(invoices|sum(attribute='total_amount')) }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6>Pending</h6>
+                                <h4>{{ invoices|selectattr('status', 'equalto', 'Sent')|list|length }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6>Paid</h6>
+                                <h4>{{ invoices|selectattr('status', 'equalto', 'Paid')|list|length }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-file-invoice fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No Invoices Found</h5>
+                    <p class="text-muted">Create your first invoice to get started</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function showCreateInvoice() {
+    window.location.href = "{{ url_for('create_invoice') }}";
+}
+
+function addItem() {
+    const container = document.getElementById('invoice-items');
+    const item = document.querySelector('.invoice-item').cloneNode(true);
+    
+    // Clear values
+    item.querySelectorAll('input').forEach(input => {
+        if (input.type !== 'button') input.value = '';
+    });
+    
+    container.appendChild(item);
+    updateCalculations();
+}
+
+function removeItem(button) {
+    const items = document.querySelectorAll('.invoice-item');
+    if (items.length > 1) {
+        button.closest('.invoice-item').remove();
+        updateCalculations();
+    }
+}
+
+function updateCalculations() {
+    let subtotal = 0;
+    
+    document.querySelectorAll('.invoice-item').forEach(item => {
+        const quantity = parseFloat(item.querySelector('.item-quantity').value) || 0;
+        const price = parseFloat(item.querySelector('.item-price').value) || 0;
+        const total = quantity * price;
+        
+        item.querySelector('.item-total').value = total.toFixed(2);
+        subtotal += total;
+    });
+    
+    document.getElementById('subtotal').value = subtotal.toFixed(2);
+    
+    const taxAmount = parseFloat(document.getElementById('tax_amount').value) || 0;
+    const totalAmount = subtotal + taxAmount;
+    
+    document.getElementById('total_amount').value = totalAmount.toFixed(2);
+}
+
+// Add event listeners for automatic calculation
+document.addEventListener('change', function(e) {
+    if (e.target.classList.contains('item-quantity') || 
+        e.target.classList.contains('item-price') || 
+        e.target.id === 'tax_amount') {
+        updateCalculations();
+    }
+});
+
+// Set default date values
+document.addEventListener('DOMContentLoaded', function() {
+    const today = new Date().toISOString().split('T')[0];
+    const nextMonth = new Date();
+    nextMonth.setMonth(nextMonth.getMonth() + 1);
+    
+    document.getElementById('invoice_date').value = today;
+    document.getElementById('due_date').value = nextMonth.toISOString().split('T')[0];
+    
+    updateCalculations();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+
+{% block title %}Inter-Company Transfers - {{ session.company_name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="fas fa-exchange-alt me-2"></i>Inter-Company Transfers
+        </h2>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTransferModal">
+            <i class="fas fa-plus me-1"></i>Create Transfer
+        </button>
+    </div>
+
+    <!-- Transfer Tabs -->
+    <ul class="nav nav-tabs mb-4" id="transferTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="outgoing-tab" data-bs-toggle="tab" data-bs-target="#outgoing" type="button" role="tab">
+                <i class="fas fa-arrow-up me-1"></i>Outgoing Transfers
+                {% if outgoing_transfers %}
+                <span class="badge bg-primary ms-1">{{ outgoing_transfers|length }}</span>
+                {% endif %}
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="incoming-tab" data-bs-toggle="tab" data-bs-target="#incoming" type="button" role="tab">
+                <i class="fas fa-arrow-down me-1"></i>Incoming Transfers
+                {% if incoming_transfers %}
+                <span class="badge bg-success ms-1">{{ incoming_transfers|length }}</span>
+                {% endif %}
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="transferTabsContent">
+        <!-- Outgoing Transfers -->
+        <div class="tab-pane fade show active" id="outgoing" role="tabpanel">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-arrow-up me-1"></i>Transfers Sent by {{ session.company_name }}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    {% if outgoing_transfers %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Transfer Date</th>
+                                        <th>To Company</th>
+                                        <th>Description</th>
+                                        <th class="text-end">Amount</th>
+                                        <th>Status</th>
+                                        <th>Approval Required</th>
+                                        <th>Created</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for transfer in outgoing_transfers %}
+                                    <tr>
+                                        <td>{{ transfer.transfer_date.strftime('%Y-%m-%d') }}</td>
+                                        <td>
+                                            <strong>{{ transfer.to_company.name }}</strong>
+                                            <br><small class="text-muted">ID: {{ transfer.to_company.company_id }}</small>
+                                        </td>
+                                        <td>{{ transfer.description[:50] }}{% if transfer.description|length > 50 %}...{% endif %}</td>
+                                        <td class="text-end">
+                                            <strong>${{ "%.2f"|format(transfer.amount) }}</strong>
+                                        </td>
+                                        <td>
+                                            <span class="badge 
+                                                {% if transfer.status == 'Pending' %}bg-warning text-dark
+                                                {% elif transfer.status == 'Approved' %}bg-primary
+                                                {% elif transfer.status == 'Completed' %}bg-success
+                                                {% elif transfer.status == 'Rejected' %}bg-danger
+                                                {% endif %}">
+                                                {{ transfer.status }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if transfer.approval_required %}
+                                                <span class="badge bg-info">Required</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">Not Required</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">{{ transfer.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Outgoing Summary -->
+                        <div class="row mt-4">
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Total Sent</h6>
+                                        <h4>${{ "%.2f"|format(outgoing_transfers|sum(attribute='amount')) }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Pending</h6>
+                                        <h4>{{ outgoing_transfers|selectattr('status', 'equalto', 'Pending')|list|length }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Completed</h6>
+                                        <h4>{{ outgoing_transfers|selectattr('status', 'equalto', 'Completed')|list|length }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Requiring Approval</h6>
+                                        <h4>{{ outgoing_transfers|selectattr('approval_required', 'equalto', True)|list|length }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-arrow-up fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Outgoing Transfers</h5>
+                            <p class="text-muted">You haven't sent any transfers to other companies yet</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Incoming Transfers -->
+        <div class="tab-pane fade" id="incoming" role="tabpanel">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">
+                        <i class="fas fa-arrow-down me-1"></i>Transfers Received by {{ session.company_name }}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    {% if incoming_transfers %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Transfer Date</th>
+                                        <th>From Company</th>
+                                        <th>Description</th>
+                                        <th class="text-end">Amount</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                        <th>Created</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for transfer in incoming_transfers %}
+                                    <tr>
+                                        <td>{{ transfer.transfer_date.strftime('%Y-%m-%d') }}</td>
+                                        <td>
+                                            <strong>{{ transfer.from_company.name }}</strong>
+                                            <br><small class="text-muted">ID: {{ transfer.from_company.company_id }}</small>
+                                        </td>
+                                        <td>{{ transfer.description[:50] }}{% if transfer.description|length > 50 %}...{% endif %}</td>
+                                        <td class="text-end">
+                                            <strong>${{ "%.2f"|format(transfer.amount) }}</strong>
+                                        </td>
+                                        <td>
+                                            <span class="badge 
+                                                {% if transfer.status == 'Pending' %}bg-warning text-dark
+                                                {% elif transfer.status == 'Approved' %}bg-primary
+                                                {% elif transfer.status == 'Completed' %}bg-success
+                                                {% elif transfer.status == 'Rejected' %}bg-danger
+                                                {% endif %}">
+                                                {{ transfer.status }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if transfer.status == 'Pending' and transfer.approval_required %}
+                                                <div class="btn-group btn-group-sm">
+                                                    <a href="{{ url_for('approve_transfer', transfer_id=transfer.id) }}" 
+                                                       class="btn btn-success" 
+                                                       onclick="return confirm('Are you sure you want to approve this transfer?')">
+                                                        <i class="fas fa-check me-1"></i>Approve
+                                                    </a>
+                                                    <button class="btn btn-danger" 
+                                                            onclick="rejectTransfer({{ transfer.id }})">
+                                                        <i class="fas fa-times me-1"></i>Reject
+                                                    </button>
+                                                </div>
+                                            {% elif transfer.status == 'Completed' %}
+                                                <span class="text-success">
+                                                    <i class="fas fa-check-circle me-1"></i>Processed
+                                                </span>
+                                            {% else %}
+                                                <span class="text-muted">No action required</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">{{ transfer.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                            {% if transfer.approved_at %}
+                                            <br><small class="text-success">Approved: {{ transfer.approved_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Incoming Summary -->
+                        <div class="row mt-4">
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Total Received</h6>
+                                        <h4>${{ "%.2f"|format(incoming_transfers|sum(attribute='amount')) }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Awaiting Approval</h6>
+                                        <h4>{{ incoming_transfers|selectattr('status', 'equalto', 'Pending')|selectattr('approval_required', 'equalto', True)|list|length }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>Completed</h6>
+                                        <h4>{{ incoming_transfers|selectattr('status', 'equalto', 'Completed')|list|length }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card text-center">
+                                    <div class="card-body">
+                                        <h6>This Month</h6>
+                                        <h4>{{ incoming_transfers|selectattr('transfer_date', 'ge', (now().replace(day=1).date() if now else None))|list|length if now else 0 }}</h4>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-arrow-down fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Incoming Transfers</h5>
+                            <p class="text-muted">You haven't received any transfers from other companies yet</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Transfer Modal -->
+<div class="modal fade" id="createTransferModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('create_transfer') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exchange-alt me-1"></i>Create Inter-Company Transfer
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <strong>Note:</strong> Transfers over $10,000 require approval from the receiving company.
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="to_company_id" class="form-label">Destination Company *</label>
+                                <select class="form-select" id="to_company_id" name="to_company_id" required>
+                                    <option value="">Select destination company...</option>
+                                    {% for company in companies %}
+                                    <option value="{{ company.id }}">
+                                        {{ company.name }} (ID: {{ company.company_id }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="amount" class="form-label">Transfer Amount *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" class="form-control" id="amount" name="amount" 
+                                           step="0.01" min="0.01" required>
+                                </div>
+                                <div class="form-text">
+                                    <span id="approval-notice" class="text-muted"></span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="transfer_date" class="form-label">Transfer Date *</label>
+                                <input type="date" class="form-control" id="transfer_date" name="transfer_date" required>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="description" class="form-label">Description/Purpose *</label>
+                                <textarea class="form-control" id="description" name="description" 
+                                          rows="4" required placeholder="Describe the purpose of this transfer..."></textarea>
+                            </div>
+
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-title">
+                                        <i class="fas fa-building me-1"></i>Transfer Details
+                                    </h6>
+                                    <p class="card-text small mb-1">
+                                        <strong>From:</strong> {{ session.company_name }}
+                                    </p>
+                                    <p class="card-text small mb-1">
+                                        <strong>To:</strong> <span id="selected-company">Please select a company</span>
+                                    </p>
+                                    <p class="card-text small mb-0">
+                                        <strong>Transfer ID:</strong> Will be generated automatically
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Current Cash Balance Warning -->
+                    <div class="alert alert-warning mt-3">
+                        <i class="fas fa-exclamation-triangle me-1"></i>
+                        <strong>Important:</strong> Please ensure your company has sufficient cash balance to complete this transfer.
+                        Check your cash account balance before proceeding.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane me-1"></i>Send Transfer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Set default transfer date to today
+document.addEventListener('DOMContentLoaded', function() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('transfer_date').value = today;
+});
+
+// Update selected company display
+document.getElementById('to_company_id').addEventListener('change', function() {
+    const selectedOption = this.options[this.selectedIndex];
+    const selectedCompanySpan = document.getElementById('selected-company');
+    
+    if (this.value) {
+        selectedCompanySpan.textContent = selectedOption.textContent;
+    } else {
+        selectedCompanySpan.textContent = 'Please select a company';
+    }
+});
+
+// Show approval notice for high amounts
+document.getElementById('amount').addEventListener('input', function() {
+    const amount = parseFloat(this.value) || 0;
+    const approvalNotice = document.getElementById('approval-notice');
+    
+    if (amount > 10000) {
+        approvalNotice.innerHTML = '<i class="fas fa-info-circle me-1"></i>This transfer will require approval from the receiving company.';
+        approvalNotice.className = 'text-warning';
+    } else if (amount > 0) {
+        approvalNotice.innerHTML = '<i class="fas fa-check-circle me-1"></i>This transfer will be processed immediately.';
+        approvalNotice.className = 'text-success';
+    } else {
+        approvalNotice.innerHTML = '';
+        approvalNotice.className = 'text-muted';
+    }
+});
+
+function rejectTransfer(transferId) {
+    if (confirm('Are you sure you want to reject this transfer? This action cannot be undone.')) {
+        // In a real implementation, this would make an AJAX call to reject the transfer
+        alert('Transfer rejection functionality would be implemented here.');
+    }
+}
+
+// Auto-refresh pending transfers (optional feature)
+function refreshPendingTransfers() {
+    // This would refresh the page or make AJAX calls to update transfer status
+    // Useful for real-time updates in a production environment
+}
+
+// Set up periodic refresh for pending transfers (every 30 seconds)
+setInterval(refreshPendingTransfers, 30000);
+</script>
+{% endblock %}
